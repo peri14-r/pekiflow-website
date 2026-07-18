@@ -1,25 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Mail, Linkedin, Instagram } from "lucide-react";
 import Reveal from "@/components/Reveal";
+import Cal, { getCalApi } from "@calcom/embed-react";
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
-  const [sent, setSent] = useState(false);
+  const [status, setStatus] = useState("idle"); // idle, loading, success, error
+
+  useEffect(() => {
+    (async function () {
+      const cal = await getCalApi({});
+      cal("ui", {
+        theme: "dark",
+        styles: { branding: { brandColor: "#14F1D9" } },
+        hideEventTypeDetails: false,
+        layout: "month_view"
+      });
+    })();
+  }, []);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    // Swap this for a real endpoint (Formspree, a Sheet webhook, etc.) when ready.
-    const subject = encodeURIComponent(`Audit call request from ${form.name}`);
-    const body = encodeURIComponent(`${form.message}\n\nReply to: ${form.email}`);
-    window.location.href = `mailto:hello@pekiflow.com?subject=${subject}&body=${body}`;
-    setSent(true);
+    setStatus("loading");
+    
+    try {
+      const res = await fetch("https://n8n-j8ws.onrender.com/webhook-test/discovery-call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form)
+      });
+      
+      if (res.ok) {
+        setStatus("success");
+      } else {
+        setStatus("error");
+      }
+    } catch (err) {
+      setStatus("error");
+    }
   }
 
   return (
@@ -82,78 +107,117 @@ export default function ContactPage() {
                   <div className="text-sm text-ink-mid">@peri.automates</div>
                 </div>
               </a>
-
-              <div className="bg-navy-2 border border-dashed border-line rounded-xl p-5 text-[13px] text-ink-low font-mono leading-relaxed">
-                Prefer to pick a slot directly? Swap this block for a Cal.com or Calendly embed
-                once you&apos;ve got a booking link.
-              </div>
             </div>
           </Reveal>
 
           <Reveal delay={0.1}>
-            {sent ? (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="bg-navy-2 border border-teal-dim rounded-2xl p-10 h-full flex flex-col justify-center items-start"
-              >
-                <h2 className="text-xl font-display font-semibold mb-2">
-                  Your email app should be open
+            <div className="flex flex-col gap-10">
+              {/* Cal.com Embed */}
+              <div className="bg-navy-2 border border-line rounded-2xl p-4 md:p-6 w-full">
+                <h2 className="text-xl font-display font-semibold mb-6 text-center text-ink-hi">
+                  Pick a time that works for you
                 </h2>
-                <p className="text-ink-mid text-[15px]">
-                  Finish sending from there and we&apos;ll reply with next steps.
-                </p>
-              </motion.div>
-            ) : (
-              <form
-                onSubmit={handleSubmit}
-                className="bg-navy-2 border border-line rounded-2xl p-8 md:p-10 flex flex-col gap-5"
-              >
-                <div>
-                  <label className="text-[13px] text-ink-mid mb-2 block">Name</label>
-                  <input
-                    required
-                    name="name"
-                    value={form.name}
-                    onChange={handleChange}
-                    placeholder="Your name"
-                    className="w-full bg-navy-1 border border-line rounded-lg px-4 py-3 text-[15px] text-ink-hi outline-none focus:border-teal transition-colors"
+                <div className="w-full overflow-hidden">
+                  <Cal
+                    calLink="peri-ylfpqa/discovery-cal-1"
+                    style={{ width: "100%", height: "100%", minHeight: "560px", overflow: "scroll" }}
+                    config={{ layout: "month_view", theme: "dark" }}
                   />
                 </div>
-                <div>
-                  <label className="text-[13px] text-ink-mid mb-2 block">Email</label>
-                  <input
-                    required
-                    type="email"
-                    name="email"
-                    value={form.email}
-                    onChange={handleChange}
-                    placeholder="you@yourcoachingbrand.com"
-                    className="w-full bg-navy-1 border border-line rounded-lg px-4 py-3 text-[15px] text-ink-hi outline-none focus:border-teal transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="text-[13px] text-ink-mid mb-2 block">
-                    Where are leads going quiet?
-                  </label>
-                  <textarea
-                    required
-                    name="message"
-                    value={form.message}
-                    onChange={handleChange}
-                    rows={5}
-                    placeholder="e.g. bookings come in but half never show up..."
-                    className="w-full bg-navy-1 border border-line rounded-lg px-4 py-3 text-[15px] text-ink-hi outline-none focus:border-teal transition-colors resize-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="mt-2 inline-flex items-center justify-center gap-2 px-[26px] py-[13px] rounded-lg text-sm font-semibold bg-teal text-navy-0 hover:shadow-[0_0_24px_rgba(20,241,217,0.45)] hover:-translate-y-px transition-all"
+              </div>
+
+              {/* Contact Form */}
+              {status === "success" ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="bg-navy-2 border border-teal-dim rounded-2xl p-10 flex flex-col justify-center items-start text-center"
                 >
-                  Request Your Free Audit Call
-                </button>
-              </form>
-            )}
+                  <h2 className="text-xl font-display font-semibold mb-2 text-teal w-full">
+                    Success!
+                  </h2>
+                  <p className="text-ink-mid text-[15px] w-full">
+                    Your audit call is being booked! Check your inbox in 2 minutes.
+                  </p>
+                </motion.div>
+              ) : status === "error" ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="bg-navy-2 border border-red-500/50 rounded-2xl p-10 flex flex-col justify-center items-start text-center"
+                >
+                  <h2 className="text-xl font-display font-semibold mb-2 text-red-400 w-full">
+                    Error
+                  </h2>
+                  <p className="text-ink-mid text-[15px] w-full">
+                    Something went wrong. Please email us at hello@pekiflow.com
+                  </p>
+                  <button
+                    onClick={() => setStatus("idle")}
+                    className="mt-6 text-sm font-medium text-teal hover:underline mx-auto block"
+                  >
+                    Try again
+                  </button>
+                </motion.div>
+              ) : (
+                <form
+                  onSubmit={handleSubmit}
+                  className="bg-navy-2 border border-line rounded-2xl p-8 md:p-10 flex flex-col gap-5"
+                >
+                  <div>
+                    <label className="text-[13px] text-ink-mid mb-2 block">Name</label>
+                    <input
+                      required
+                      name="name"
+                      value={form.name}
+                      onChange={handleChange}
+                      placeholder="Your name"
+                      className="w-full bg-navy-1 border border-line rounded-lg px-4 py-3 text-[15px] text-ink-hi outline-none focus:border-teal transition-colors"
+                      disabled={status === "loading"}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[13px] text-ink-mid mb-2 block">Email</label>
+                    <input
+                      required
+                      type="email"
+                      name="email"
+                      value={form.email}
+                      onChange={handleChange}
+                      placeholder="you@yourcoachingbrand.com"
+                      className="w-full bg-navy-1 border border-line rounded-lg px-4 py-3 text-[15px] text-ink-hi outline-none focus:border-teal transition-colors"
+                      disabled={status === "loading"}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[13px] text-ink-mid mb-2 block">
+                      Where are leads going quiet?
+                    </label>
+                    <textarea
+                      required
+                      name="message"
+                      value={form.message}
+                      onChange={handleChange}
+                      rows={5}
+                      placeholder="e.g. bookings come in but half never show up..."
+                      className="w-full bg-navy-1 border border-line rounded-lg px-4 py-3 text-[15px] text-ink-hi outline-none focus:border-teal transition-colors resize-none"
+                      disabled={status === "loading"}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={status === "loading"}
+                    className={`mt-2 inline-flex items-center justify-center gap-2 px-[26px] py-[13px] rounded-lg text-sm font-semibold bg-teal text-navy-0 transition-all ${
+                      status === "loading"
+                        ? "opacity-70 cursor-not-allowed"
+                        : "hover:shadow-[0_0_24px_rgba(20,241,217,0.45)] hover:-translate-y-px"
+                    }`}
+                  >
+                    {status === "loading" ? "Submitting..." : "Request Your Free Audit Call"}
+                  </button>
+                </form>
+              )}
+            </div>
           </Reveal>
         </div>
       </div>
